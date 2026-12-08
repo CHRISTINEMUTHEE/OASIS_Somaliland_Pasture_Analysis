@@ -1,0 +1,7 @@
+# Source dam polygons and the computed zonal products stay local.
+ALLSITES_DAMS/
+ALL_SITES_DAMS/
+ALLSITES_DAMS.zip
+outputs/
+
+.DS_Store

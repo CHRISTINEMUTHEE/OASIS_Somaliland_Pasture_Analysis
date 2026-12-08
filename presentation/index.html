@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pasture around the OASIS dams, 2017–2025</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+  <style>
+    :root {
+      --ink: #1c1917;
+      --muted: #5c564e;
+      --line: #e4ddd2;
+      --paper: #f6f3ee;
+      --card: #fffcf8;
+      --accent: #0f6e62;
+      --accent-soft: #e5f3f0;
+      --jilaal: #a67c3d;
+      --gu: #2f7d5a;
+      --xagaa: #b8862f;
+      --deyr: #2f5a8c;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font: 17px/1.55 "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+    }
+    a { color: var(--accent); }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      display: flex;
+      gap: 20px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 28px;
+      background: rgba(246, 243, 238, 0.94);
+      border-bottom: 1px solid var(--line);
+    }
+    header strong { font-size: 15px; letter-spacing: 0.01em; }
+    nav { display: flex; flex-wrap: wrap; gap: 14px; }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font: 13px/1.2 "Avenir Next", "Segoe UI", sans-serif;
+      letter-spacing: 0.02em;
+    }
+    nav a:hover { color: var(--ink); }
+    main { max-width: 1080px; margin: 0 auto; padding: 0 28px 80px; }
+    section { padding: 56px 0 12px; }
+    h1 {
+      margin: 0 0 12px;
+      font-size: 42px;
+      line-height: 1.15;
+      font-weight: 600;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 28px;
+      line-height: 1.2;
+      font-weight: 600;
+    }
+    h3 {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+    .lede { font-size: 20px; max-width: 44rem; }
+    .muted { color: var(--muted); }
+    .small {
+      color: var(--muted);
+      font: 13px/1.45 "Avenir Next", "Segoe UI", sans-serif;
+    }
+    .kicker {
+      margin: 0 0 8px;
+      color: var(--accent);
+      font: 12px/1.2 "Avenir Next", "Segoe UI", sans-serif;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-top: 22px;
+    }
+    .step {
+      background: var(--card);
+      border: 1px solid var(--line);
+      padding: 16px 18px 14px;
+    }
+    .step span {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--accent);
+      font: 12px/1 "Avenir Next", "Segoe UI", sans-serif;
+      letter-spacing: 0.08em;
+    }
+    .step p { margin: 0; }
+    #map {
+      height: 640px;
+      border: 1px solid var(--line);
+      background: #d9d3c8;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px 22px;
+      align-items: center;
+      margin: 14px 0;
+      font: 14px/1.3 "Avenir Next", "Segoe UI", sans-serif;
+    }
+    .controls label { color: var(--muted); }
+    button, input[type="range"], select, input[type="search"] {
+      font: inherit;
+      color: var(--ink);
+    }
+    button {
+      background: var(--card);
+      border: 1px solid var(--line);
+      padding: 6px 12px;
+      cursor: pointer;
+    }
+    button:hover { border-color: var(--accent); }
+    button.active { background: var(--accent); color: white; border-color: var(--accent); }
+    input[type="range"] { width: min(420px, 70vw); accent-color: var(--accent); }
+    input[type="search"], select {
+      background: var(--card);
+      border: 1px solid var(--line);
+      padding: 6px 8px;
+    }
+    .year-readout {
+      min-width: 4.2em;
+      font-size: 22px;
+      font-weight: 600;
+    }
+    .map-foot {
+      display: grid;
+      grid-template-columns: 220px 1fr;
+      gap: 18px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .legend {
+      height: 14px;
+      border: 1px solid var(--line);
+      background: linear-gradient(90deg, #8c510a, #d8b365, #f6e8c3, #c7eae5, #5ab4ac, #01665e);
+    }
+    .legend-labels {
+      display: flex;
+      justify-content: space-between;
+      font: 12px/1.4 "Avenir Next", "Segoe UI", sans-serif;
+      color: var(--muted);
+    }
+    .stats {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 18px 28px;
+    }
+    .stats b { display: block; font-size: 22px; font-weight: 600; }
+    .stats span { color: var(--muted); font: 13px/1.3 "Avenir Next", "Segoe UI", sans-serif; }
+    .chart {
+      width: 100%;
+      min-height: 420px;
+      background: var(--card);
+      border: 1px solid var(--line);
+    }
+    .chart.short { min-height: 320px; }
+    .refs { margin-top: 8px; }
+    .refs li { margin: 4px 0; }
+    #boot-error {
+      margin: 16px 0;
+      padding: 12px 14px;
+      background: #f8e8e4;
+      border: 1px solid #e2b2a8;
+    }
+    .leaflet-popup-content { font: 14px/1.4 "Avenir Next", "Segoe UI", sans-serif; margin: 10px 12px; }
+    .leaflet-popup-content b { font-size: 15px; }
+    @media (max-width: 800px) {
+      h1 { font-size: 32px; }
+      .steps, .map-foot { grid-template-columns: 1fr; }
+      header { align-items: flex-start; flex-direction: column; }
+      main { padding: 0 16px 64px; }
+      #map { height: 480px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <strong>OASIS dams · pasture NDVI</strong>
+    <nav>
+      <a href="#method">Method</a>
+      <a href="#map-section">Map</a>
+      <a href="#annual">Yearly series</a>
+      <a href="#trend">Trend</a>
+      <a href="#monthly">Seasons</a>
+      <a href="#read">How to read it</a>
+    </nav>
+  </header>
+  <main>
+    <section id="overview">
+      <p class="kicker">Sentinel-2 · 1,024 dams · 2017–2025</p>
+      <h1>Pasture greenness around the dams</h1>
+      <p class="lede">Clear-land NDVI from harmonized Sentinel-2, measured in rings of 0.5 km, 1 km, and 2 km from the edge of each dam.</p>
+      <p class="muted">The pages below record how the imagery was chosen and reduced, then let you step through the years on a map and inspect the yearly series, the 2017–2025 trend, and the monthly seasonal signature.</p>
+      <p id="boot-error" hidden>The map or the charts did not load. Open this page from the <code>presentation</code> folder, with <code>index.html</code> and <code>data.js</code> together, and with an internet connection so the satellite tiles and chart library can download.</p>
+    </section>
+
+    <section id="method">
+      <p class="kicker">Methodology</p>
+      <h2>From Sentinel-2 scenes to a pasture summary</h2>
+      <p>The dam layer is the polygon shapefile <code>ALLSITES_DAMS</code>, in WGS 84 / UTM zone 38N. There are 1,024 dam polygons. Distances are measured outward from the dam edge in that metre grid. The water surface inside the dam is left out of every summary, so the numbers describe the land around the reservoir.</p>
+      <div class="steps">
+        <article class="step">
+          <span>01 · Imagery</span>
+          <h3>Harmonized Sentinel-2 surface reflectance</h3>
+          <p>Scenes come from the Earth Engine STAC collection <code>COPERNICUS/S2_SR_HARMONIZED</code>, from 2017 through 2025. The harmonized collection removes the reflectance offset introduced by processing baseline 04.00 in January 2022, so a 2017 NDVI and a 2025 NDVI are on the same scale. Scenes whose metadata cloud cover is above 80 percent are left out before the pixel mask.</p>
+        </article>
+        <article class="step">
+          <span>02 · Clear land and NDVI</span>
+          <h3>Scene classification, then a vegetation index</h3>
+          <p>The scene-classification band keeps vegetation (class 4), bare soil (class 5), and unclassified land (class 7). Water, cloud, cloud shadow, cirrus, snow, and saturated pixels are masked. NDVI is (near-infrared − red) / (near-infrared + red), using the 10 m bands B8 and B4. The annual and monthly values are medians of those clear observations, which limits the effect of a few leftover cloudy pixels.</p>
+        </article>
+        <article class="step">
+          <span>03 · Rings</span>
+          <h3>Three distances, summarized separately</h3>
+          <p>Each dam has three analysis zones: 0–0.5 km, 0.5–1 km, and 1–2 km from the dam edge. The annual mean inside each ring is computed at 30 m. The monthly mean uses the same mask and median, at 60 m. A 0.5 km ring still contains on the order of a few hundred 60 m pixels.</p>
+        </article>
+        <article class="step">
+          <span>04 · The change over time</span>
+          <h3>A line through nine annual values</h3>
+          <p>For each dam and ring, a straight line is fit to mean NDVI against year. The change reported for 2017–2025 is that slope multiplied by eight years. It describes the satellite record. Rainfall, grazing, and land use all move NDVI, so the line is not an estimate of the dam’s effect.</p>
+        </article>
+      </div>
+      <p class="small">Scene counts over the dam region, after the 80 percent cloud filter: 1,871 in 2017, 1,485 in 2018, then about 3,700–5,300 a year from 2019 through 2025. Every dam still has an annual value in every ring. 819 of the 1,024 dams have another dam within 2 km, so outer rings often cover the same pasture.</p>
+    </section>
+
+    <section id="map-section">
+      <p class="kicker">Interactive map</p>
+      <h2>Step through the years</h2>
+      <p>Each point is a dam. The color is the mean NDVI in the selected ring for the selected year. Brown is sparse or dry cover. Green is denser vegetation. The satellite image underneath is a recent basemap, not the Sentinel-2 composite for that year. The color is the analysis.</p>
+      <div class="controls">
+        <button type="button" id="prev-year">Previous</button>
+        <button type="button" id="play">Play</button>
+        <button type="button" id="next-year">Next</button>
+        <span class="year-readout" id="year-label">2024</span>
+        <input id="year-slider" type="range" min="0" max="8" value="7" aria-label="Year">
+      </div>
+      <div class="controls">
+        <label>Ring
+          <select id="zone-select" aria-label="Buffer ring">
+            <option value="0">0–0.5 km</option>
+            <option value="1">0.5–1 km</option>
+            <option value="2">1–2 km</option>
+          </select>
+        </label>
+        <label>Find a dam
+          <input id="find-dam" type="search" list="dam-names" placeholder="Name or id">
+        </label>
+        <datalist id="dam-names"></datalist>
+      </div>
+      <div id="map"></div>
+      <div class="map-foot">
+        <div>
+          <div class="legend" role="img" aria-label="NDVI color scale from 0.08 brown to 0.32 green"></div>
+          <div class="legend-labels"><span>0.08</span><span>NDVI</span><span>0.32</span></div>
+        </div>
+        <div class="stats" id="year-stats"></div>
+      </div>
+      <p class="small">Basemap: Esri World Imagery. Dam colors: annual mean of median clear-land NDVI, 30 m, inside the selected ring.</p>
+    </section>
+
+    <section id="annual">
+      <p class="kicker">All dams · yearly</p>
+      <h2>Time series, 2017–2025</h2>
+      <p>The line is the median across dams of each dam’s mean NDVI. The band is the interquartile range: half of the dams fall inside it. Click a ring in the legend to hide it. Hover a year to read the values.</p>
+      <div id="annual-chart" class="chart"></div>
+      <p class="small">Source: annual Sentinel-2 median NDVI, 30 m, 1,024 dams. The three rings sit on top of each other. Distance from the dam does not shift the yearly level.</p>
+    </section>
+
+    <section id="trend">
+      <p class="kicker">Distribution</p>
+      <h2>Pasture greenness trend, 2017–2025</h2>
+      <p id="trend-readout"></p>
+      <div id="trend-box" class="chart short"></div>
+      <div id="trend-hist" class="chart"></div>
+      <p class="small">Each dam contributes one fitted change per ring. The box shows the median and the quartiles. The histogram shows the same values in bins of 0.005 NDVI. The vertical line is zero change.</p>
+    </section>
+
+    <section id="monthly">
+      <p class="kicker">Seasonal signature</p>
+      <h2>Monthly NDVI, with the Somali seasons</h2>
+      <p>The bold lines are the average monthly NDVI from 2017 through 2025. The shaded months follow the four-season pastoral calendar. Most of the dams sit in the northwest, around 9.5°N, 43.6°E, where the July–September rains are called Karan. Farther east, those months are Xagaa, which is generally dry. Both names are marked on the third season.</p>
+      <div class="controls">
+        <label><input type="checkbox" id="show-years"> Show each year as a thin line</label>
+        <label><input type="checkbox" id="show-spread" checked> Show the year-to-year spread on 0–0.5 km</label>
+      </div>
+      <div id="monthly-chart" class="chart"></div>
+      <ul class="refs small">
+        <li>FAO SWALIM, <a href="https://faoswalim.org/water/climate-somalia">Climate of Somalia</a> (Muchiri 2007): Jilaal from December to mid-March, Gu from mid-March to June, Haggai from July to mid-September, Deyr from mid-September to November. Haggai brings rain at some northwestern stations.</li>
+        <li>FEWS NET, <a href="https://fews.net/east-africa/somalia/seasonal-calendar/november-2025">Somalia seasonal calendar, November 2025</a>: in the northwest, Gu is the first rainy season and Karan is the second, in July–October. Elsewhere, Jilaal is the main dry season, Gu and Deyr are the rains, and Xagaa is the dry, windy season between them.</li>
+        <li>FSNAU livelihood baselines for Hawd and Sool (2011) use Gu in April–June, Deyr in October–December, Jilaal from December to March, and Hagaa (Xagaa) as the intervening dry season. The chart uses the quarter breaks January–March, April–June, July–September, and October–December, which line up with that pastoral grouping. SWALIM moves the same breaks by about two weeks and starts Jilaal in December.</li>
+      </ul>
+    </section>
+
+    <section id="read">
+      <p class="kicker">Reading the results</p>
+      <h2>What the numbers are, and what they are not</h2>
+      <p>A typical dam sits between about 0.15 and 0.19 NDVI for the year. 2021 is the greenest year in the annual median (0.192) and 2022 is the lowest (0.153). The monthly curve is bimodal: a low point in March, a first peak in May–June, and a higher peak in September–October. In 2022 the May peak fails. In 2023 it arrives early and is the highest month in the record. In 2024 the stronger peak is September–October.</p>
+      <p>A straight line from 2017 to 2025 rises for about 91 percent of dams in the inner ring, 93 percent in the middle ring, and 94 percent in the outer ring. The median rise is about +0.022 NDVI. The rings agree with each other. In 2024 the outer ring is only about 0.001 NDVI above the inner ring.</p>
+      <p class="muted">Share this folder. Zip <code>presentation</code> and send it. A colleague opens <code>index.html</code> in a browser. The page needs a network connection for the satellite tiles and the chart library. The dam numbers are already in <code>data.js</code>.</p>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <script src="data.js"></script>
+  <script>
+    const ZONES = ["0–0.5 km", "0.5–1 km", "1–2 km"];
+    const ZONE_KEYS = PASTURE.zones;
+    const COLORS = ["#d73027", "#e8943a", "#4575b4"];
+    const FILLS = ["rgba(215,48,39,0.15)", "rgba(232,148,58,0.16)", "rgba(69,117,180,0.16)"];
+    const RAMP = [
+      [0.08, [140, 81, 10]],
+      [0.13, [216, 179, 101]],
+      [0.18, [246, 232, 195]],
+      [0.22, [199, 234, 229]],
+      [0.26, [90, 180, 172]],
+      [0.32, [1, 102, 94]]
+    ];
+    const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+    if (!window.PASTURE || !window.L || !window.Plotly) {
+      document.getElementById("boot-error").hidden = false;
+    }
+
+    const state = { year: 7, zone: 0, playing: false, timer: null };
+
+    function ndviColor(value) {
+      if (value == null || Number.isNaN(value)) return "#bdbdbd";
+      if (value <= RAMP[0][0]) return rgb(RAMP[0][1]);
+      if (value >= RAMP[RAMP.length - 1][0]) return rgb(RAMP[RAMP.length - 1][1]);
+      for (let i = 1; i < RAMP.length; i++) {
+        if (value <= RAMP[i][0]) {
+          const t = (value - RAMP[i - 1][0]) / (RAMP[i][0] - RAMP[i - 1][0]);
+          const a = RAMP[i - 1][1];
+          const b = RAMP[i][1];
+          return rgb(a.map((channel, k) => Math.round(channel + (b[k] - channel) * t)));
+        }
+      }
+      return "#01665e";
+    }
+    function rgb(channels) {
+      return "rgb(" + channels.join(",") + ")";
+    }
+
+    const map = L.map("map", { scrollWheelZoom: true }).setView([9.50, 43.64], 8);
+    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+      attribution: "Tiles © Esri",
+      maxZoom: 18
+    }).addTo(map);
+    L.control.scale({ imperial: false }).addTo(map);
+
+    const markers = PASTURE.dams.map((dam) => {
+      const marker = L.circleMarker([dam.lat, dam.lon], {
+        radius: 5,
+        weight: 0.6,
+        color: "#1c1917",
+        fillOpacity: 0.9,
+        fillColor: "#cccccc"
+      });
+      marker.bindPopup("");
+      marker.on("click", () => marker.openPopup());
+      return marker;
+    });
+    const layer = L.featureGroup(markers).addTo(map);
+    map.fitBounds(layer.getBounds().pad(0.05));
+
+    const nameList = document.getElementById("dam-names");
+    PASTURE.dams.forEach((dam) => {
+      const option = document.createElement("option");
+      option.value = dam.name + " (" + dam.id + ")";
+      nameList.appendChild(option);
+    });
+
+    function popupText(dam) {
+      const value = dam.ndvi[state.zone][state.year];
+      const change = dam.change[state.zone];
+      const village = dam.village ? dam.village : "village not recorded";
+      const ndviText = value == null ? "no clear pixels" : value.toFixed(3);
+      const changeText = change == null ? "—" : (change > 0 ? "+" : "") + change.toFixed(3);
+      return "<b>" + dam.name + "</b><br>" + village +
+        "<br>" + PASTURE.years[state.year] + " · " + ZONES[state.zone] +
+        "<br>NDVI " + ndviText +
+        "<br>Fitted change 2017–2025 " + changeText;
+    }
+
+    function paint() {
+      const year = PASTURE.years[state.year];
+      document.getElementById("year-label").textContent = year;
+      document.getElementById("year-slider").value = state.year;
+      markers.forEach((marker, index) => {
+        const dam = PASTURE.dams[index];
+        const value = dam.ndvi[state.zone][state.year];
+        marker.setStyle({ fillColor: ndviColor(value) });
+        if (marker.isPopupOpen()) marker.setPopupContent(popupText(dam));
+        else marker.setPopupContent(popupText(dam));
+      });
+      const summary = PASTURE.annual[ZONE_KEYS[state.zone]];
+      const median = summary.median[state.year];
+      const q25 = summary.q25[state.year];
+      const q75 = summary.q75[state.year];
+      document.getElementById("year-stats").innerHTML =
+        "<div><b>" + median.toFixed(3) + "</b><span>Median NDVI across dams</span></div>" +
+        "<div><b>" + q25.toFixed(3) + "–" + q75.toFixed(3) + "</b><span>Interquartile range, " + ZONES[state.zone] + "</span></div>" +
+        "<div><b>" + PASTURE.scenes[String(year)].toLocaleString() + "</b><span>Sentinel-2 scenes in the dam region</span></div>";
+    }
+
+    function step(delta) {
+      state.year = (state.year + delta + PASTURE.years.length) % PASTURE.years.length;
+      paint();
+    }
+    document.getElementById("prev-year").addEventListener("click", () => step(-1));
+    document.getElementById("next-year").addEventListener("click", () => step(1));
+    document.getElementById("year-slider").addEventListener("input", (event) => {
+      state.year = Number(event.target.value);
+      paint();
+    });
+    document.getElementById("zone-select").addEventListener("change", (event) => {
+      state.zone = Number(event.target.value);
+      paint();
+    });
+    document.getElementById("play").addEventListener("click", () => {
+      state.playing = !state.playing;
+      const button = document.getElementById("play");
+      button.classList.toggle("active", state.playing);
+      button.textContent = state.playing ? "Pause" : "Play";
+      if (state.timer) clearInterval(state.timer);
+      if (state.playing) state.timer = setInterval(() => step(1), 1400);
+    });
+    document.getElementById("find-dam").addEventListener("change", (event) => {
+      const query = event.target.value.trim().toLowerCase();
+      if (!query) return;
+      const dam = PASTURE.dams.find((item) => {
+        const label = (item.name + " (" + item.id + ")").toLowerCase();
+        return label === query || String(item.id) === query || item.name.toLowerCase() === query;
+      }) || PASTURE.dams.find((item) => item.name.toLowerCase().includes(query));
+      if (!dam) return;
+      const marker = markers[PASTURE.dams.indexOf(dam)];
+      map.flyTo([dam.lat, dam.lon], 13);
+      marker.openPopup();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.target.matches("input, select, textarea")) return;
+      if (event.key === "ArrowRight") step(1);
+      if (event.key === "ArrowLeft") step(-1);
+    });
+
+    const chartLayout = {
+      paper_bgcolor: "rgba(0,0,0,0)",
+      plot_bgcolor: "rgba(0,0,0,0)",
+      font: { family: "Avenir Next, Segoe UI, sans-serif", color: "#1c1917", size: 13 },
+      margin: { t: 24, r: 24, b: 56, l: 60 },
+      legend: { orientation: "h", y: 1.12 },
+      hovermode: "x unified",
+      xaxis: { gridcolor: "#eee7dc", zeroline: false },
+      yaxis: { gridcolor: "#eee7dc", zeroline: false, title: "NDVI", rangemode: "tozero" }
+    };
+
+    function annualTraces() {
+      const traces = [];
+      ZONE_KEYS.forEach((zone, index) => {
+        const series = PASTURE.annual[zone];
+        traces.push({
+          x: PASTURE.years, y: series.q75, mode: "lines", line: { width: 0 },
+          hoverinfo: "skip", showlegend: false, legendgroup: zone
+        });
+        traces.push({
+          x: PASTURE.years, y: series.q25, mode: "lines",
+          fill: "tonexty", fillcolor: FILLS[index], line: { width: 0 },
+          name: zone + " interquartile range", hoverinfo: "skip",
+          showlegend: false, legendgroup: zone
+        });
+        traces.push({
+          x: PASTURE.years, y: series.median, mode: "lines+markers",
+          name: ZONES[index],
+          line: { color: COLORS[index], width: 2.5 },
+          marker: { color: COLORS[index], size: 7 },
+          legendgroup: zone,
+          hovertemplate: ZONES[index] + " median: %{y:.3f}<extra></extra>"
+        });
+      });
+      return traces;
+    }
+    Plotly.newPlot("annual-chart", annualTraces(), {
+      ...chartLayout,
+      xaxis: { ...chartLayout.xaxis, title: "Year", dtick: 1 },
+      yaxis: { ...chartLayout.yaxis, range: [0, 0.32] }
+    }, { responsive: true, displayModeBar: false });
+
+    const trendValues = ZONE_KEYS.map((zone, index) =>
+      PASTURE.dams.map((dam) => dam.change[index]).filter((value) => value != null)
+    );
+    const greening = trendValues.map((values) => values.filter((value) => value > 0).length / values.length);
+    document.getElementById("trend-readout").innerHTML =
+      "A straight line through the nine annual means rises for <b>" +
+      Math.round(greening[0] * 100) + "%</b> of dams within 0.5 km, <b>" +
+      Math.round(greening[1] * 100) + "%</b> between 0.5 and 1 km, and <b>" +
+      Math.round(greening[2] * 100) + "%</b> between 1 and 2 km. The median change is about +0.022 NDVI.";
+
+    Plotly.newPlot("trend-box", trendValues.map((values, index) => ({
+      y: values,
+      type: "box",
+      name: ZONES[index],
+      marker: { color: COLORS[index] },
+      boxmean: false,
+      hovertemplate: "%{y:.3f}<extra>" + ZONES[index] + "</extra>"
+    })), {
+      ...chartLayout,
+      showlegend: false,
+      yaxis: { ...chartLayout.yaxis, title: "Fitted NDVI change, 2017 to 2025" },
+      xaxis: { ...chartLayout.xaxis, title: "Distance from the dam edge" },
+      shapes: [{ type: "line", xref: "paper", x0: 0, x1: 1, y0: 0, y1: 0, line: { color: "#6b6259", width: 1 } }]
+    }, { responsive: true, displayModeBar: false });
+
+    Plotly.newPlot("trend-hist", trendValues.map((values, index) => ({
+      x: values,
+      type: "histogram",
+      name: ZONES[index],
+      marker: { color: COLORS[index] },
+      opacity: 0.55,
+      xbins: { start: -0.04, end: 0.08, size: 0.005 }
+    })), {
+      ...chartLayout,
+      barmode: "overlay",
+      yaxis: { ...chartLayout.yaxis, title: "Number of dams" },
+      xaxis: { ...chartLayout.xaxis, title: "Fitted NDVI change, 2017 to 2025" },
+      shapes: [{ type: "line", yref: "paper", y0: 0, y1: 1, x0: 0, x1: 0, line: { color: "#1c1917", width: 1.2 } }]
+    }, { responsive: true, displayModeBar: false });
+
+    function monthlyTraces() {
+      const traces = [];
+      const showYears = document.getElementById("show-years").checked;
+      const showSpread = document.getElementById("show-spread").checked;
+      if (showYears) {
+        ZONE_KEYS.forEach((zone, index) => {
+          PASTURE.years.forEach((year) => {
+            traces.push({
+              x: MONTHS,
+              y: PASTURE.monthlyByYear[zone][String(year)],
+              mode: "lines",
+              line: { color: COLORS[index], width: 1 },
+              opacity: 0.18,
+              hoverinfo: "skip",
+              showlegend: false,
+              legendgroup: "years-" + zone
+            });
+          });
+        });
+      }
+      if (showSpread) {
+        const mean = PASTURE.monthlyMean[ZONE_KEYS[0]];
+        const std = PASTURE.monthlyStd[ZONE_KEYS[0]];
+        traces.push({
+          x: MONTHS,
+          y: mean.map((value, i) => value + std[i]),
+          mode: "lines", line: { width: 0 }, hoverinfo: "skip", showlegend: false
+        });
+        traces.push({
+          x: MONTHS,
+          y: mean.map((value, i) => Math.max(0, value - std[i])),
+          mode: "lines", fill: "tonexty", fillcolor: "rgba(215,48,39,0.12)",
+          line: { width: 0 }, hoverinfo: "skip",
+          name: "Year-to-year spread, 0–0.5 km", showlegend: false
+        });
+      }
+      ZONE_KEYS.forEach((zone, index) => {
+        traces.push({
+          x: MONTHS,
+          y: PASTURE.monthlyMean[zone],
+          mode: "lines+markers",
+          name: ZONES[index],
+          line: { color: COLORS[index], width: 2.6 },
+          marker: { color: COLORS[index], size: 7 },
+          hovertemplate: ZONES[index] + ": %{y:.3f}<extra></extra>"
+        });
+      });
+      return traces;
+    }
+    const seasonShapes = [
+      { name: "Jilaal", sub: "dry", x0: -0.5, x1: 2.5, color: "rgba(166,124,61,0.13)" },
+      { name: "Gu", sub: "rains", x0: 2.5, x1: 5.5, color: "rgba(47,125,90,0.12)" },
+      { name: "Xagaa / Karan", sub: "dry wind, or northwest rains", x0: 5.5, x1: 8.5, color: "rgba(184,134,47,0.13)" },
+      { name: "Deyr", sub: "rains", x0: 8.5, x1: 11.5, color: "rgba(47,90,140,0.12)" }
+    ];
+    function drawMonthly() {
+      Plotly.newPlot("monthly-chart", monthlyTraces(), {
+        ...chartLayout,
+        margin: { t: 36, r: 20, b: 56, l: 60 },
+        xaxis: { ...chartLayout.xaxis, title: "Month" },
+        yaxis: { ...chartLayout.yaxis, range: [0, 0.42], title: "NDVI" },
+        shapes: seasonShapes.map((season) => ({
+          type: "rect", xref: "x", yref: "paper",
+          x0: season.x0, x1: season.x1, y0: 0, y1: 1,
+          fillcolor: season.color, line: { width: 0 }, layer: "below"
+        })),
+        annotations: seasonShapes.map((season) => ({
+          x: (season.x0 + season.x1) / 2,
+          y: 1.02,
+          xref: "x",
+          yref: "paper",
+          text: season.name,
+          showarrow: false,
+          font: { size: 12, color: "#3f3a34" }
+        }))
+      }, { responsive: true, displayModeBar: false });
+    }
+    document.getElementById("show-years").addEventListener("change", drawMonthly);
+    document.getElementById("show-spread").addEventListener("change", drawMonthly);
+
+    paint();
+    drawMonthly();
+    window.addEventListener("resize", () => map.invalidateSize());
+    setTimeout(() => map.invalidateSize(), 200);
+  </script>
+</body>
+</html>
