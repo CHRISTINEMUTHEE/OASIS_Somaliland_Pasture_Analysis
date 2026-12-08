@@ -147,7 +147,7 @@
     .legend {
       height: 14px;
       border: 1px solid var(--line);
-      background: linear-gradient(90deg, #8c510a, #d8b365, #f6e8c3, #c7eae5, #5ab4ac, #01665e);
+      background: linear-gradient(90deg, #8c510a 0%, #d8b365 20%, #f6e8c3 40%, #c7eae5 60%, #5ab4ac 80%, #01665e 100%);
     }
     .legend-labels {
       display: flex;
@@ -179,6 +179,14 @@
     }
     .leaflet-popup-content { font: 14px/1.4 "Avenir Next", "Segoe UI", sans-serif; margin: 10px 12px; }
     .leaflet-popup-content b { font-size: 15px; }
+    .layers label { display: inline-flex; align-items: center; gap: 6px; }
+    .swatch {
+      width: 14px;
+      height: 14px;
+      border: 1px solid rgba(28, 25, 23, 0.35);
+    }
+    .results { margin: 8px 0 0; padding-left: 1.2em; max-width: 46rem; }
+    .results li { margin: 0 0 12px; }
     @media (max-width: 800px) {
       h1 { font-size: 32px; }
       .steps, .map-foot { grid-template-columns: 1fr; }
@@ -197,7 +205,7 @@
       <a href="#annual">Yearly series</a>
       <a href="#trend">Trend</a>
       <a href="#monthly">Seasons</a>
-      <a href="#read">How to read it</a>
+      <a href="#results">Results</a>
     </nav>
   </header>
   <main>
@@ -206,7 +214,7 @@
       <h1>Pasture greenness around the dams</h1>
       <p class="lede">Clear-land NDVI from harmonized Sentinel-2, measured in rings of 0.5 km, 1 km, and 2 km from the edge of each dam.</p>
       <p class="muted">The pages below record how the imagery was chosen and reduced, then let you step through the years on a map and inspect the yearly series, the 2017–2025 trend, and the monthly seasonal signature.</p>
-      <p id="boot-error" hidden>The map or the charts did not load. Open this page from the <code>presentation</code> folder, with <code>index.html</code> and <code>data.js</code> together, and with an internet connection so the satellite tiles and chart library can download.</p>
+      <p id="boot-error" hidden>The map or the charts did not load. Open this page from the <code>presentation</code> folder, with <code>index.html</code>, <code>data.js</code>, and <code>buffers.js</code> together, and with an internet connection so the satellite tiles and chart library can download.</p>
     </section>
 
     <section id="method">
@@ -241,7 +249,7 @@
     <section id="map-section">
       <p class="kicker">Interactive map</p>
       <h2>Step through the years</h2>
-      <p>Each point is a dam. The color is the mean NDVI in the selected ring for the selected year. Brown is sparse or dry cover. Green is denser vegetation. The satellite image underneath is a recent basemap, not the Sentinel-2 composite for that year. The color is the analysis.</p>
+      <p>Each ring is the land between two distances from the dam edge, colored by that year’s mean NDVI. The scale matches the notebook: brown at 0, dark green at 0.5. Switch a buffer off to hide that distance. The yellow line is the dam polygon. Water inside the dam is left uncolored. The satellite picture underneath is a recent basemap.</p>
       <div class="controls">
         <button type="button" id="prev-year">Previous</button>
         <button type="button" id="play">Play</button>
@@ -249,14 +257,11 @@
         <span class="year-readout" id="year-label">2024</span>
         <input id="year-slider" type="range" min="0" max="8" value="7" aria-label="Year">
       </div>
-      <div class="controls">
-        <label>Ring
-          <select id="zone-select" aria-label="Buffer ring">
-            <option value="0">0–0.5 km</option>
-            <option value="1">0.5–1 km</option>
-            <option value="2">1–2 km</option>
-          </select>
-        </label>
+      <div class="controls layers">
+        <label><input type="checkbox" data-layer="0" checked> <span class="swatch" style="background:#d73027"></span> 0.5 km buffer</label>
+        <label><input type="checkbox" data-layer="1" checked> <span class="swatch" style="background:#fdae61"></span> 1 km buffer</label>
+        <label><input type="checkbox" data-layer="2" checked> <span class="swatch" style="background:#4575b4"></span> 2 km buffer</label>
+        <label><input type="checkbox" data-layer="dam" checked> <span class="swatch" style="background:#ffe34d"></span> Dam outline</label>
         <label>Find a dam
           <input id="find-dam" type="search" list="dam-names" placeholder="Name or id">
         </label>
@@ -265,12 +270,12 @@
       <div id="map"></div>
       <div class="map-foot">
         <div>
-          <div class="legend" role="img" aria-label="NDVI color scale from 0.08 brown to 0.32 green"></div>
-          <div class="legend-labels"><span>0.08</span><span>NDVI</span><span>0.32</span></div>
+          <div class="legend" role="img" aria-label="NDVI color scale from 0 brown to 0.5 dark green"></div>
+          <div class="legend-labels"><span>0</span><span>NDVI</span><span>0.50</span></div>
         </div>
         <div class="stats" id="year-stats"></div>
       </div>
-      <p class="small">Basemap: Esri World Imagery. Dam colors: annual mean of median clear-land NDVI, 30 m, inside the selected ring.</p>
+      <p class="small">Buffer colors match the notebook: red 0.5 km, orange 1 km, blue 2 km, yellow dam outline. Fill color: annual mean of median clear-land NDVI at 30 m. Basemap: Esri World Imagery.</p>
     </section>
 
     <section id="annual">
@@ -306,38 +311,45 @@
       </ul>
     </section>
 
-    <section id="read">
-      <p class="kicker">Reading the results</p>
-      <h2>What the numbers are, and what they are not</h2>
-      <p>A typical dam sits between about 0.15 and 0.19 NDVI for the year. 2021 is the greenest year in the annual median (0.192) and 2022 is the lowest (0.153). The monthly curve is bimodal: a low point in March, a first peak in May–June, and a higher peak in September–October. In 2022 the May peak fails. In 2023 it arrives early and is the highest month in the record. In 2024 the stronger peak is September–October.</p>
-      <p>A straight line from 2017 to 2025 rises for about 91 percent of dams in the inner ring, 93 percent in the middle ring, and 94 percent in the outer ring. The median rise is about +0.022 NDVI. The rings agree with each other. In 2024 the outer ring is only about 0.001 NDVI above the inner ring.</p>
-      <p class="muted">Share this folder. Zip <code>presentation</code> and send it. A colleague opens <code>index.html</code> in a browser. The page needs a network connection for the satellite tiles and the chart library. The dam numbers are already in <code>data.js</code>.</p>
+    <section id="results">
+      <p class="kicker">Results</p>
+      <h2>What the record shows</h2>
+      <ul class="results">
+        <li>Annual greenness stays in a narrow dryland range. Across dams, the median is about 0.15–0.19 NDVI. The greenest year is 2021, about 0.192, and the lowest is 2022, about 0.153.</li>
+        <li>Distance from the dam barely changes the level. The three rings move together from year to year. In 2024 the outer ring sits only about 0.001 NDVI above the inner ring.</li>
+        <li>The monthly curve follows the pastoral seasons. Jilaal, January–March, is the low point, about 0.13 in March. Gu, April–June, lifts the pasture to about 0.21 in May and June. The higher peak is September–October, about 0.24, at the end of Xagaa/Karan and the start of the Deyr rains.</li>
+        <li>A few years break that shape. In 2022 the Gu peak fails: May is about 0.13, while September stays near 0.22. In 2023 May is the highest month in the record, about 0.33. In 2024 the stronger peak is September and October, about 0.30 and 0.29.</li>
+        <li>A straight line from 2017 to 2025 rises for about 91% of dams within 0.5 km, 93% between 0.5 and 1 km, and 94% between 1 and 2 km. The median rise is about +0.022 NDVI. About one inner ring in ten declines.</li>
+        <li>The rise describes this satellite record. Rainfall, grazing, and cultivation all move NDVI, so the line is not a measure of what the dam itself did. 819 of the 1,024 dams have another dam within 2 km, so the outer rings often cover the same pasture.</li>
+      </ul>
     </section>
   </main>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
   <script src="data.js"></script>
+  <script src="buffers.js"></script>
   <script>
     const ZONES = ["0–0.5 km", "0.5–1 km", "1–2 km"];
     const ZONE_KEYS = PASTURE.zones;
     const COLORS = ["#d73027", "#e8943a", "#4575b4"];
     const FILLS = ["rgba(215,48,39,0.15)", "rgba(232,148,58,0.16)", "rgba(69,117,180,0.16)"];
     const RAMP = [
-      [0.08, [140, 81, 10]],
-      [0.13, [216, 179, 101]],
-      [0.18, [246, 232, 195]],
-      [0.22, [199, 234, 229]],
-      [0.26, [90, 180, 172]],
-      [0.32, [1, 102, 94]]
+      [0.0, [140, 81, 10]],
+      [0.1, [216, 179, 101]],
+      [0.2, [246, 232, 195]],
+      [0.3, [199, 234, 229]],
+      [0.4, [90, 180, 172]],
+      [0.5, [1, 102, 94]]
     ];
     const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-    if (!window.PASTURE || !window.L || !window.Plotly) {
+    if (!window.PASTURE || !window.BUFFERS || !window.L || !window.Plotly) {
       document.getElementById("boot-error").hidden = false;
     }
 
-    const state = { year: 7, zone: 0, playing: false, timer: null };
+    const state = { year: 7, playing: false, timer: null };
+    const damById = new Map(PASTURE.dams.map((dam) => [dam.id, dam]));
 
     function ndviColor(value) {
       if (value == null || Number.isNaN(value)) return "#bdbdbd";
@@ -357,27 +369,67 @@
       return "rgb(" + channels.join(",") + ")";
     }
 
-    const map = L.map("map", { scrollWheelZoom: true }).setView([9.50, 43.64], 8);
+    const map = L.map("map", { scrollWheelZoom: true, preferCanvas: true }).setView([9.50, 43.64], 8);
     L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
       attribution: "Tiles © Esri",
       maxZoom: 18
     }).addTo(map);
     L.control.scale({ imperial: false }).addTo(map);
 
-    const markers = PASTURE.dams.map((dam) => {
-      const marker = L.circleMarker([dam.lat, dam.lon], {
-        radius: 5,
-        weight: 0.6,
-        color: "#1c1917",
-        fillOpacity: 0.9,
-        fillColor: "#cccccc"
+    const STROKES = ["#d73027", "#fdae61", "#4575b4"];
+
+    function ringStyle(feature) {
+      const dam = damById.get(feature.properties.id);
+      const value = dam ? dam.ndvi[feature.properties.z][state.year] : null;
+      return {
+        color: STROKES[feature.properties.z],
+        weight: 1.4,
+        opacity: 1,
+        fillColor: ndviColor(value),
+        fillOpacity: value == null ? 0.2 : 0.86
+      };
+    }
+
+    function popupText(id) {
+      const dam = damById.get(id);
+      if (!dam) return "";
+      const village = dam.village ? dam.village : "village not recorded";
+      const lines = ZONES.map((label, index) => {
+        const value = dam.ndvi[index][state.year];
+        const change = dam.change[index];
+        const ndviText = value == null ? "no clear pixels" : value.toFixed(3);
+        const changeText = change == null ? "—" : (change > 0 ? "+" : "") + change.toFixed(3);
+        return label + " · NDVI " + ndviText + " · change " + changeText;
+      }).join("<br>");
+      return "<b>" + dam.name + "</b><br>" + village +
+        "<br>" + PASTURE.years[state.year] + "<br>" + lines;
+    }
+
+    function bindDamPopup(feature, layer) {
+      layer.bindPopup("");
+      layer.on("click", () => {
+        layer.setPopupContent(popupText(feature.properties.id));
+        layer.openPopup();
       });
-      marker.bindPopup("");
-      marker.on("click", () => marker.openPopup());
-      return marker;
+    }
+
+    const ringLayers = [0, 1, 2].map((zone) => L.geoJSON(BUFFERS.rings, {
+      filter: (feature) => feature.properties.z === zone,
+      style: ringStyle,
+      onEachFeature: bindDamPopup
+    }));
+    const damOutlines = L.geoJSON(BUFFERS.dams, {
+      style: { color: "#ffe34d", weight: 1.6, opacity: 1, fillOpacity: 0 },
+      onEachFeature: bindDamPopup
     });
-    const layer = L.featureGroup(markers).addTo(map);
-    map.fitBounds(layer.getBounds().pad(0.05));
+    ringLayers[2].addTo(map);
+    ringLayers[1].addTo(map);
+    ringLayers[0].addTo(map);
+    damOutlines.addTo(map);
+    map.fitBounds(ringLayers[2].getBounds().pad(0.04));
+
+    const damShapes = new Map();
+    damOutlines.eachLayer((layer) => damShapes.set(layer.feature.properties.id, layer));
 
     const nameList = document.getElementById("dam-names");
     PASTURE.dams.forEach((dam) => {
@@ -386,36 +438,24 @@
       nameList.appendChild(option);
     });
 
-    function popupText(dam) {
-      const value = dam.ndvi[state.zone][state.year];
-      const change = dam.change[state.zone];
-      const village = dam.village ? dam.village : "village not recorded";
-      const ndviText = value == null ? "no clear pixels" : value.toFixed(3);
-      const changeText = change == null ? "—" : (change > 0 ? "+" : "") + change.toFixed(3);
-      return "<b>" + dam.name + "</b><br>" + village +
-        "<br>" + PASTURE.years[state.year] + " · " + ZONES[state.zone] +
-        "<br>NDVI " + ndviText +
-        "<br>Fitted change 2017–2025 " + changeText;
+    function refreshOpenPopups(group) {
+      group.eachLayer((layer) => {
+        if (layer.isPopupOpen()) layer.setPopupContent(popupText(layer.feature.properties.id));
+      });
     }
 
     function paint() {
       const year = PASTURE.years[state.year];
       document.getElementById("year-label").textContent = year;
       document.getElementById("year-slider").value = state.year;
-      markers.forEach((marker, index) => {
-        const dam = PASTURE.dams[index];
-        const value = dam.ndvi[state.zone][state.year];
-        marker.setStyle({ fillColor: ndviColor(value) });
-        if (marker.isPopupOpen()) marker.setPopupContent(popupText(dam));
-        else marker.setPopupContent(popupText(dam));
-      });
-      const summary = PASTURE.annual[ZONE_KEYS[state.zone]];
-      const median = summary.median[state.year];
-      const q25 = summary.q25[state.year];
-      const q75 = summary.q75[state.year];
-      document.getElementById("year-stats").innerHTML =
-        "<div><b>" + median.toFixed(3) + "</b><span>Median NDVI across dams</span></div>" +
-        "<div><b>" + q25.toFixed(3) + "–" + q75.toFixed(3) + "</b><span>Interquartile range, " + ZONES[state.zone] + "</span></div>" +
+      ringLayers.forEach((layer) => layer.setStyle(ringStyle));
+      damOutlines.bringToFront();
+      ringLayers.forEach(refreshOpenPopups);
+      refreshOpenPopups(damOutlines);
+      document.getElementById("year-stats").innerHTML = ZONE_KEYS.map((zone, index) => {
+        const summary = PASTURE.annual[zone];
+        return "<div><b>" + summary.median[state.year].toFixed(3) + "</b><span>Median, " + ZONES[index] + "</span></div>";
+      }).join("") +
         "<div><b>" + PASTURE.scenes[String(year)].toLocaleString() + "</b><span>Sentinel-2 scenes in the dam region</span></div>";
     }
 
@@ -429,9 +469,16 @@
       state.year = Number(event.target.value);
       paint();
     });
-    document.getElementById("zone-select").addEventListener("change", (event) => {
-      state.zone = Number(event.target.value);
-      paint();
+    document.querySelectorAll(".layers input[type=checkbox]").forEach((input) => {
+      input.addEventListener("change", () => {
+        const layer = input.dataset.layer === "dam" ? damOutlines : ringLayers[Number(input.dataset.layer)];
+        if (input.checked) {
+          layer.addTo(map);
+          if (input.dataset.layer === "dam") damOutlines.bringToFront();
+        } else {
+          map.removeLayer(layer);
+        }
+      });
     });
     document.getElementById("play").addEventListener("click", () => {
       state.playing = !state.playing;
@@ -439,7 +486,7 @@
       button.classList.toggle("active", state.playing);
       button.textContent = state.playing ? "Pause" : "Play";
       if (state.timer) clearInterval(state.timer);
-      if (state.playing) state.timer = setInterval(() => step(1), 1400);
+      if (state.playing) state.timer = setInterval(() => step(1), 1500);
     });
     document.getElementById("find-dam").addEventListener("change", (event) => {
       const query = event.target.value.trim().toLowerCase();
@@ -449,9 +496,15 @@
         return label === query || String(item.id) === query || item.name.toLowerCase() === query;
       }) || PASTURE.dams.find((item) => item.name.toLowerCase().includes(query));
       if (!dam) return;
-      const marker = markers[PASTURE.dams.indexOf(dam)];
-      map.flyTo([dam.lat, dam.lon], 13);
-      marker.openPopup();
+      const shape = damShapes.get(dam.id);
+      if (!shape) return;
+      if (!map.hasLayer(damOutlines)) {
+        damOutlines.addTo(map);
+        document.querySelector('.layers input[data-layer="dam"]').checked = true;
+      }
+      map.flyTo(shape.getBounds().getCenter(), 13);
+      shape.setPopupContent(popupText(dam.id));
+      shape.openPopup();
     });
     document.addEventListener("keydown", (event) => {
       if (event.target.matches("input, select, textarea")) return;
